@@ -1,0 +1,5 @@
+{
+  "name": "Serenity AI: Mental Health Companion",
+  "description": "A 24/7 AI emotional companion providing empathetic listening, stress detection, coping techniques, and guided meditation.",
+  "requestFramePermissions": ["microphone", "notifications"]
+}

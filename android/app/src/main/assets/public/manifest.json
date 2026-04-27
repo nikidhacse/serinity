@@ -1,0 +1,27 @@
+{
+  "short_name": "Serenity",
+  "name": "Serenity: Your AI Companion",
+  "icons": [
+    {
+      "src": "https://ais-pre-wlajrmp7hgkmwymfgqo67v-759504111296.run.app/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "https://picsum.photos/seed/serenity-icon/192/192",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://picsum.photos/seed/serenity-icon/512/512",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#5A5A40",
+  "background_color": "#F5F5F0"
+}

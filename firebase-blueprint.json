@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's display name" },
+        "email": { "type": "string", "format": "email", "description": "User's email" },
+        "photoURL": { "type": "string", "description": "User's photo URL" },
+        "isAnonymous": { "type": "boolean", "description": "Whether the user is a guest" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the user joined" },
+        "moodHistory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "mood": { "type": "string", "enum": ["happy", "sad", "stressed", "anxious", "calm", "angry"], "description": "User's mood" },
+              "timestamp": { "type": "string", "format": "date-time", "description": "When the mood was recorded" },
+              "note": { "type": "string", "description": "Optional note about the mood" }
+            }
+          }
+        },
+        "stressLevel": { "type": "integer", "description": "Current stress level (0-10)" }
+      },
+      "required": ["uid"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A conversation with the AI companion",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's UID" },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "description": "Unique message ID" },
+              "role": { "type": "string", "enum": ["user", "model"], "description": "The sender of the message" },
+              "text": { "type": "string", "description": "The message text" },
+              "timestamp": { "type": "string", "format": "date-time", "description": "When the message was sent" },
+              "mood": { "type": "string", "description": "Detected mood for the message" },
+              "isPending": { "type": "boolean", "description": "Whether the message is pending sync" }
+            }
+          }
+        },
+        "lastUpdated": { "type": "string", "format": "date-time", "description": "When the session was last updated" }
+      },
+      "required": ["uid", "messages"]
+    },
+    "MeditationLog": {
+      "title": "MeditationLog",
+      "description": "A record of a completed meditation session",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's UID" },
+        "meditationId": { "type": "string", "description": "ID of the meditation session" },
+        "duration": { "type": "integer", "description": "Duration in minutes" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the session was completed" }
+      },
+      "required": ["uid", "meditationId", "duration", "timestamp"]
+    },
+    "MoodLog": {
+      "title": "MoodLog",
+      "description": "A record of a user's mood and energy levels",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's UID" },
+        "mood": { "type": "integer", "description": "Mood level (1-5)" },
+        "energy": { "type": "integer", "description": "Energy level (1-5)" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the mood was recorded" },
+        "source": { "type": "string", "description": "Source of the log (e.g., chat_detection, manual)" }
+      },
+      "required": ["uid", "mood", "energy", "timestamp"]
+    },
+    "MemoryPage": {
+      "title": "MemoryPage",
+      "description": "A page in the user's AI-generated memory book",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's UID" },
+        "title": { "type": "string", "description": "Title of the memory chapter" },
+        "content": { "type": "string", "description": "Summary of the user's experiences" },
+        "imageUrl": { "type": "string", "description": "Base64 or URL of the AI-generated image" },
+        "imagePrompt": { "type": "string", "description": "Prompt used to generate the image" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When this memory was generated" },
+        "dateRange": { "type": "string", "description": "The period this memory covers (e.g., 'March 20-26')" }
+      },
+      "required": ["uid", "title", "content", "imageUrl", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "chats/{chatId}": {
+      "schema": "ChatSession",
+      "description": "AI chat sessions"
+    },
+    "meditations/{logId}": {
+      "schema": "MeditationLog",
+      "description": "Meditation logs"
+    },
+    "moods/{moodId}": {
+      "schema": "MoodLog",
+      "description": "Mood and energy logs"
+    },
+    "memories/{memoryId}": {
+      "schema": "MemoryPage",
+      "description": "AI-generated memory book pages"
+    }
+  }
+}

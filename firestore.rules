@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required) - Firebase Auth UID
+    //   - displayName: string (optional) - User's display name
+    //   - email: string (required) - User's email
+    //   - photoURL: string (optional) - User's photo URL
+    //   - createdAt: timestamp (optional) - When the user joined
+    //   - stressLevel: number (optional) - Current stress level (0-10)
+    //
+    // Collection: chats
+    // Document ID: {chatId} (Auto-generated)
+    // Fields:
+    //   - uid: string (required) - User's UID
+    //   - messages: list (required) - Array of message objects
+    //   - lastUpdated: timestamp (required) - When the session was last updated
+    //
+    // Collection: moods
+    // Document ID: {moodId} (Auto-generated)
+    // Fields:
+    //   - uid: string (required) - User's UID
+    //   - mood: number (required) - Mood level (1-5)
+    //   - energy: number (required) - Energy level (1-5)
+    //   - timestamp: timestamp (required) - When the mood was recorded
+    //   - source: string (optional) - Source of the log
+    //
+    // Collection: meditations
+    // Document ID: {logId} (Auto-generated)
+    // Fields:
+    //   - uid: string (required) - User's UID
+    //   - meditationId: string (required) - ID of the meditation session
+    //   - duration: number (required) - Duration in minutes
+    //   - timestamp: timestamp (required) - When the session was completed
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((request.auth.token.email == "pavithrandp3615@gmail.com" && request.auth.token.email_verified == true) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function isRecent(ts) {
+      return ts is timestamp && 
+        ts > request.time - duration.value(5, 'm') &&
+        ts < request.time + duration.value(5, 'm');
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() < 128 &&
+        (data.email == null || (data.email is string && data.email.size() < 256)) &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() < 100)) &&
+        (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() < 2048)) &&
+        (!('stressLevel' in data) || (data.stressLevel is number && data.stressLevel >= 0 && data.stressLevel <= 10)) &&
+        (!('lastLogin' in data) || (data.lastLogin is string && data.lastLogin.size() < 100)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() < 100)) &&
+        (!('role' in data) || (data.role is string && data.role.size() < 20));
+    }
+
+    function isValidChat(data) {
+      return data.uid is string && data.uid.size() < 128 &&
+        data.messages is list &&
+        data.messages.size() <= 500 &&
+        data.lastUpdated is timestamp;
+    }
+
+    function isValidMood(data) {
+      return data.uid is string && data.uid.size() < 128 &&
+        data.mood is number && data.mood >= 1 && data.mood <= 5 &&
+        data.energy is number && data.energy >= 1 && data.energy <= 5 &&
+        data.timestamp is timestamp &&
+        (!('source' in data) || (data.source is string && data.source.size() < 50));
+    }
+
+    function isValidMeditation(data) {
+      return data.uid is string && data.uid.size() < 128 &&
+        data.meditationId is string && data.meditationId.size() < 100 &&
+        data.duration is number && data.duration > 0 && data.duration < 1440 &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidMemory(data) {
+      return data.uid is string && data.uid.size() < 128 &&
+        data.title is string && data.title.size() < 200 &&
+        data.content is string && data.content.size() < 10000 &&
+        data.imageUrl is string && data.imageUrl.size() < 1000000 &&
+        data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      (!('role' in request.resource.data) || request.resource.data.role == 'user');
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      (isAdmin() || 
+                       request.resource.data.get('role', 'user') == resource.data.get('role', 'user')) &&
+                      (!('createdAt' in resource.data) || !('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    match /chats/{chatId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidChat(request.resource.data);
+      allow update: if isDocOwner() && isValidChat(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /moods/{moodId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidMood(request.resource.data);
+      allow update: if isDocOwner() && isValidMood(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /meditations/{logId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidMeditation(request.resource.data);
+      allow update: if isDocOwner() && isValidMeditation(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /memories/{memoryId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidMemory(request.resource.data);
+      allow update: if isDocOwner() && isValidMemory(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
